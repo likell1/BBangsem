@@ -1,0 +1,4 @@
+class_id,class_name,price,sale_form,pieces_per_pack,has_barcode,similar_to,in_v1
+C01,32겹브레드,,항상포장,1,,,Y
+C02,격자데니쉬,,항상포장,1,,,Y
+C03,크랜베리빵,,항상포장,1,,,Y

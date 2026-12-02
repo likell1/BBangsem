@@ -1,0 +1,18 @@
+# 데이터·모델·결과 (용량, 매장 촬영 자료)
+data/
+models/
+runs/
+results/
+dist/
+*.pt
+*.HEIC
+*.heic
+*.MOV
+*.jpg
+*.png
+# 환경
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.claude/

@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bakery Scan 계산대</title>
+<style>
+:root{
+  --bg:#f6f1ea; --panel:#fffdf9; --ink:#2b2420; --muted:#7a6e66; --line:#e6ddd2;
+  --accent:#8a5a2b; --accent-ink:#fff; --ok:#2f8f5b; --warn:#e08a1e; --warn-bg:#fff4e3; --fix:#2f6fb8; --bad:#c0392b;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;-webkit-tap-highlight-color:transparent}
+button,select,input{font:inherit}
+header{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:20px;margin:0 8px 0 0;letter-spacing:-.3px}
+header h1 span{color:var(--accent)}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:10px;padding:10px 14px;cursor:pointer;min-height:44px}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.spacer{flex:1}
+select.btn{padding-right:28px}
+main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(340px,1fr);gap:16px;padding:16px;height:calc(100% - 69px)}
+@media (max-width:900px){main{grid-template-columns:1fr;height:auto}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;min-height:0}
+#stage{position:relative;flex:1;display:flex;align-items:center;justify-content:center;background:#efe8de;min-height:320px}
+#stage.drag{outline:3px dashed var(--accent);outline-offset:-10px}
+#wrap{position:relative;max-width:100%;max-height:100%}
+#photo{display:block;max-width:100%;max-height:calc(100vh - 150px);border-radius:4px}
+#overlay{position:absolute;inset:0}
+.bx{position:absolute;border:3px solid var(--c);border-radius:6px;cursor:pointer}
+.bx.on{border-width:5px;background:rgba(255,255,255,.18)}
+.bx span{position:absolute;left:-3px;top:-3px;min-width:26px;height:26px;border-radius:6px 0 8px 0;background:var(--c);color:#fff;font-weight:700;font-size:14px;display:grid;place-items:center}
+.empty{color:var(--muted);text-align:center;padding:40px;line-height:1.7}
+.empty b{color:var(--ink)}
+#status{padding:10px 14px;border-top:1px solid var(--line);font-size:14px;color:var(--muted);display:flex;gap:14px;flex-wrap:wrap}
+#status b{color:var(--ink)}
+.side{padding:0}
+.side h2{font-size:15px;margin:0;padding:14px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+#list{flex:1;overflow:auto;padding:8px}
+.row{display:grid;grid-template-columns:28px 56px 1fr auto;gap:10px;align-items:center;padding:8px;border-radius:12px;border:1px solid transparent}
+.row+.row{margin-top:4px}
+.row.unsure{background:var(--warn-bg);border-color:#f3cf98}
+.row.fixed .name{color:var(--fix)}
+.row.sel{outline:2px solid var(--accent)}
+.num{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;color:#fff;background:var(--ok)}
+.row.unsure .num{background:var(--warn)} .row.fixed .num{background:var(--fix)}
+.thumb{width:56px;height:56px;border-radius:8px;object-fit:cover;background:#eee}
+.name{font-weight:600;line-height:1.3;word-break:keep-all}
+.sub{font-size:12px;color:var(--muted);margin-top:2px}
+.price{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ask{grid-column:2 / -1;display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid #e9b968;background:#fff;border-radius:999px;padding:8px 12px;cursor:pointer;min-height:40px}
+.chip small{color:var(--muted);margin-left:4px}
+.icon{border:none;background:none;color:var(--muted);cursor:pointer;font-size:18px;padding:6px 8px;border-radius:8px}
+.icon:hover{background:#f1ebe3}
+.setprice{border:1px dashed var(--muted);background:none;border-radius:8px;padding:4px 8px;color:var(--muted);cursor:pointer;font-size:13px}
+#summary{border-top:1px solid var(--line);padding:12px 16px}
+#summary table{width:100%;border-collapse:collapse;font-size:14px}
+#summary td{padding:3px 0}
+#summary td:last-child,#summary td:nth-child(2){text-align:right;font-variant-numeric:tabular-nums}
+#total{display:flex;justify-content:space-between;align-items:baseline;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+#total .v{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums}
+#note{font-size:13px;color:var(--warn);min-height:18px;margin-top:4px}
+#pay{width:100%;margin-top:10px;font-size:18px;min-height:52px}
+dialog{border:none;border-radius:16px;padding:0;width:min(420px,92vw)}
+dialog::backdrop{background:rgba(30,20,10,.35)}
+dialog form{padding:18px;display:flex;flex-direction:column;gap:12px}
+dialog h3{margin:0}
+#loading{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(246,241,234,.7);font-weight:600}
+#loading.on{display:flex}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;opacity:0;transition:.25s;pointer-events:none}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <h1>🥐 Bakery <span>Scan</span></h1>
+  <label class="btn primary" for="file">📷 사진 촬영 / 업로드</label>
+  <input id="file" type="file" accept="image/*,.heic,.HEIC" capture="environment" hidden>
+  <select id="sample" class="btn" aria-label="검증 샘플"><option value="">검증 샘플 선택…</option></select>
+  <button id="rand" class="btn">🎲 무작위 샘플</button>
+  <span class="spacer"></span>
+  <button id="reset" class="btn">새 쟁반</button>
+</header>
+<main>
+  <section class="card">
+    <div id="stage">
+      <div class="empty" id="empty">쟁반 사진을 <b>촬영·업로드</b>하거나 여기로 끌어 놓으세요.<br>또는 위에서 <b>검증 샘플</b>을 고르세요.</div>
+      <div id="wrap" hidden><img id="photo" alt="쟁반 사진"><div id="overlay"></div></div>
+      <div id="loading">인식 중…</div>
+    </div>
+    <div id="status">사진을 기다리는 중</div>
+  </section>
+  <aside class="card side">
+    <h2><span>인식된 빵</span><button class="btn" id="add" style="min-height:36px;padding:6px 12px">+ 빵 추가</button></h2>
+    <div id="list"></div>
+    <div id="summary">
+      <table id="sumtab"></table>
+      <div id="total"><span>합계</span><span class="v" id="totalv">0원</span></div>
+      <div id="note"></div>
+      <button id="pay" class="btn primary" disabled>결제</button>
+    </div>
+  </aside>
+</main>
+
+<dialog id="dlg"><form method="dialog">
+  <h3 id="dlgTitle">빵 바꾸기</h3>
+  <select id="dlgSel" class="btn"></select>
+  <div style="display:flex;gap:8px;flex-direction:row-reverse">
+    <button class="btn primary" value="ok" id="dlgOk">확인</button>
+    <button class="btn" value="cancel">취소</button>
+  </div>
+</form></dialog>
+<dialog id="pdlg"><form method="dialog">
+  <h3 id="pTitle">가격 입력</h3>
+  <input id="pIn" class="btn" type="number" inputmode="numeric" min="0" step="100" placeholder="예: 3500">
+  <div style="display:flex;gap:8px;flex-direction:row-reverse">
+    <button class="btn primary" value="ok">저장</button>
+    <button class="btn" value="cancel">취소</button>
+  </div>
+</form></dialog>
+<div id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const won = n => n.toLocaleString('ko-KR') + '원';
+let META = {classes: [], prices: {}, samples: []};
+let S = null;            // {source, items:[{box,pred,top3,unsure,margin,final,status}], latency}
+let selected = -1;
+
+function toast(t){ const e=$('#toast'); e.textContent=t; e.classList.add('on'); setTimeout(()=>e.classList.remove('on'),1800); }
+
+async function init(){
+  META = await (await fetch('/api/meta')).json();
+  const sel = $('#sample');
+  META.samples.forEach(n => sel.add(new Option(n, n)));
+  const dsel = $('#dlgSel');
+  META.classes.forEach(c => dsel.add(new Option(c, c)));
+  render();
+}
+
+async function scan(body, opts={}){
+  $('#loading').classList.add('on');
+  try{
+    const url = opts.sample ? `/api/scan?sample=${encodeURIComponent(opts.sample)}` : '/api/scan';
+    const r = await fetch(url, {method:'POST', body, headers: opts.name ? {'x-filename': encodeURIComponent(opts.name)} : {}});
+    if(!r.ok) throw new Error((await r.json()).detail || r.status);
+    const d = await r.json();
+    META.prices = d.prices;
+    S = {source:d.source, latency:d.latency, image:d.image,
+         items:d.items.map(it => ({...it, final: it.unsure ? null : it.pred, status: it.unsure ? 'ask' : 'auto'}))};
+    selected = -1;
+    await new Promise(res => { const im = $('#photo'); im.onload = im.onerror = res; im.src = d.image; });
+    makeThumbs();
+    render();
+  }catch(e){ toast('오류: ' + e.message); }
+  finally{ $('#loading').classList.remove('on'); }
+}
+
+function makeThumbs(){
+  const img = $('#photo'), W = img.naturalWidth, H = img.naturalHeight;
+  const c = document.createElement('canvas'); c.width = c.height = 112;
+  const g = c.getContext('2d');
+  S.items.forEach(it => {
+    if(!it.box){ it.thumb = ''; return; }
+    const [x0,y0,x1,y1] = it.box, w=(x1-x0)*W, h=(y1-y0)*H, s=Math.max(w,h);
+    g.fillStyle='#fff'; g.fillRect(0,0,112,112);
+    g.drawImage(img, (x0*W+w/2)-s/2, (y0*H+h/2)-s/2, s, s, 0, 0, 112, 112);
+    it.thumb = c.toDataURL('image/jpeg', .8);
+  });
+}
+
+function drawOverlay(){
+  const ov = $('#overlay');
+  const color = it => it.status==='ask' ? 'var(--warn)' : it.status==='fixed' ? 'var(--fix)' : 'var(--ok)';
+  ov.innerHTML = S.items.map((it,i) => {
+    if(!it.box || it.removed) return '';
+    const [x0,y0,x1,y1] = it.box.map(v=>v*100);
+    return `<div class="bx ${i===selected?'on':''}" data-i="${i}" style="left:${x0}%;top:${y0}%;width:${x1-x0}%;height:${y1-y0}%;--c:${color(it)}"><span>${i+1}</span></div>`;
+  }).join('');
+  ov.querySelectorAll('.bx').forEach(g => g.onclick = () => { selected = +g.dataset.i; render(); document.querySelector(`.row[data-i="${selected}"]`)?.scrollIntoView({block:'nearest',behavior:'smooth'}); });
+}
+
+function priceCell(name){
+  const p = META.prices[name];
+  return p != null ? won(p) : `<button class="setprice" data-price="${name}">가격 입력</button>`;
+}
+
+function render(){
+  const has = !!S;
+  $('#empty').hidden = has; $('#wrap').hidden = !has;
+  if(!has){ $('#list').innerHTML=''; $('#sumtab').innerHTML=''; $('#totalv').textContent='0원'; $('#note').textContent=''; $('#pay').disabled=true; $('#status').textContent='사진을 기다리는 중'; return; }
+  drawOverlay();
+  const live = S.items.map((it,i)=>[it,i]).filter(([it])=>!it.removed);
+  const nAsk = live.filter(([it])=>it.status==='ask').length;
+  const nAuto = live.filter(([it])=>it.status==='auto').length;
+  $('#status').innerHTML = `<span>📄 ${S.source}</span><span>빵 <b>${live.length}</b>개</span><span>자동 <b>${nAuto}</b></span>`+
+    `<span style="color:${nAsk?'var(--warn)':'inherit'}">확인 필요 <b>${nAsk}</b></span><span>인식 ${(S.latency).toFixed(2)}초</span>`;
+
+  $('#list').innerHTML = live.map(([it,i]) => {
+    const cls = it.status==='ask' ? 'unsure' : it.status==='fixed' ? 'fixed' : '';
+    const name = it.final ?? '어떤 빵인가요?';
+    const sub = it.status==='ask' ? `후보가 비슷함 (점수 차 ${it.margin.toFixed(3)})`
+              : it.status==='fixed' ? (!it.box ? '직원이 추가' : it.final === it.pred ? '직원 확인' : `직원 수정 · 자동 예측: ${it.pred}`)
+              : `자동 · 점수 차 ${it.margin.toFixed(3)}`;
+    const chips = it.status==='ask' ? `<div class="ask">${it.top3.map(t=>`<button class="chip" data-pick="${i}" data-name="${t.name}">${t.name}<small>${t.score.toFixed(2)}</small></button>`).join('')}<button class="chip" data-other="${i}">다른 빵…</button></div>` : '';
+    return `<div class="row ${cls} ${i===selected?'sel':''}" data-i="${i}">
+      <div class="num">${i+1}</div>
+      ${it.thumb ? `<img class="thumb" src="${it.thumb}" alt="">` : '<div class="thumb"></div>'}
+      <div><div class="name">${name}</div><div class="sub">${sub}</div></div>
+      <div class="price">${it.final ? priceCell(it.final) : ''}<br>
+        <button class="icon" title="바꾸기" data-edit="${i}">✎</button><button class="icon" title="빼기" data-del="${i}">✕</button></div>
+      ${chips}
+    </div>`;
+  }).join('') || '<div class="empty">빵을 찾지 못했어요. 필요하면 <b>+ 빵 추가</b>로 넣으세요.</div>';
+
+  // 합계: 판매 클래스별 개수 × 가격
+  const cnt = {};
+  live.forEach(([it]) => { if(it.final) cnt[it.final] = (cnt[it.final]||0) + 1; });
+  let total = 0; const missing = [];
+  $('#sumtab').innerHTML = Object.entries(cnt).sort().map(([n,k]) => {
+    const p = META.prices[n];
+    if(p == null) missing.push(n); else total += p*k;
+    return `<tr><td>${n}</td><td>× ${k}</td><td>${p!=null ? won(p*k) : '—'}</td></tr>`;
+  }).join('');
+  $('#totalv').textContent = won(total);
+  const notes = [];
+  if(nAsk) notes.push(`확인 필요 ${nAsk}개를 먼저 골라 주세요`);
+  if(missing.length) notes.push(`가격 미입력 ${missing.length}종`);
+  $('#note').textContent = notes.join(' · ');
+  $('#pay').disabled = nAsk > 0 || missing.length > 0 || live.length === 0;
+}
+
+function setFinal(i, name){
+  const it = S.items[i];
+  it.final = name;
+  it.status = (it.box && name === it.pred && it.status==='auto') ? 'auto' : 'fixed';
+  render();
+}
+
+let dlgCb = null;
+function pickClass(title, current, cb){
+  $('#dlgTitle').textContent = title;
+  $('#dlgSel').value = current || META.classes[0];
+  dlgCb = cb; $('#dlg').showModal();
+}
+$('#dlg form').addEventListener('submit', e => { if(e.submitter?.value==='ok' && dlgCb) dlgCb($('#dlgSel').value); dlgCb=null; });
+
+document.addEventListener('click', async e => {
+  const t = e.target.closest('button,.row'); if(!t) return;
+  if(t.dataset.pick){ setFinal(+t.dataset.pick, t.dataset.name); return; }
+  if(t.dataset.other){ const i=+t.dataset.other; pickClass(`${i+1}번 빵 고르기`, S.items[i].pred, n=>setFinal(i,n)); return; }
+  if(t.dataset.edit){ const i=+t.dataset.edit; pickClass(`${i+1}번 빵 바꾸기`, S.items[i].final||S.items[i].pred, n=>setFinal(i,n)); return; }
+  if(t.dataset.del){ S.items[+t.dataset.del].removed = true; selected=-1; render(); return; }
+  if(t.dataset.price){ askPrice(t.dataset.price); return; }
+  if(t.classList.contains('row')){ selected = +t.dataset.i; render(); }
+});
+
+function askPrice(n){
+  $('#pTitle').textContent = `${n} 가격 (원)`; $('#pIn').value = META.prices[n] ?? '';
+  $('#pdlg').dataset.name = n; $('#pdlg').showModal(); $('#pIn').focus();
+}
+$('#pdlg form').addEventListener('submit', async e => {
+  const n = $('#pdlg').dataset.name, v = parseInt($('#pIn').value, 10);
+  if(e.submitter?.value !== 'ok' || !(v >= 0)) return;
+  const r = await fetch('/api/price', {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({sale_class:n, price:v})});
+  if(r.ok){ META.prices = await r.json(); render(); toast(`${n} ${won(v)} 저장`); }
+});
+$('#add').onclick = () => { if(!S) return; pickClass('빠진 빵 추가', null, n => { S.items.push({box:null, pred:null, top3:[], margin:0, final:n, status:'fixed', thumb:''}); render(); }); };
+$('#file').onchange = e => { const f = e.target.files[0]; if(f) scan(f, {name:f.name}); e.target.value=''; $('#sample').value=''; };
+$('#sample').onchange = e => { if(e.target.value) scan(null, {sample:e.target.value}); };
+$('#rand').onclick = () => { const n = META.samples[Math.floor(Math.random()*META.samples.length)]; $('#sample').value = n; scan(null, {sample:n}); };
+$('#reset').onclick = () => { S=null; selected=-1; $('#sample').value=''; render(); };
+$('#pay').onclick = async () => {
+  const live = S.items.filter(it=>!it.removed);
+  const total = live.reduce((a,it)=>a+(META.prices[it.final]||0),0);
+  await fetch('/api/checkout', {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({
+    source:S.source, total, auto_correct: S.items.every(it => it.box && !it.removed && it.status==='auto'),
+    items: S.items.map(({thumb, ...r}) => r)})});
+  toast(`결제 완료 ${won(total)}`); S=null; render();
+};
+const stage = $('#stage');
+['dragenter','dragover'].forEach(ev => stage.addEventListener(ev, e => { e.preventDefault(); stage.classList.add('drag'); }));
+['dragleave','drop'].forEach(ev => stage.addEventListener(ev, e => { e.preventDefault(); stage.classList.remove('drag'); }));
+stage.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if(f) scan(f, {name:f.name}); });
+window.addEventListener('resize', () => S && drawOverlay());
+init();
+</script>
+</body>
+</html>

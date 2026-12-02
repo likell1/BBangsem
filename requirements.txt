@@ -1,0 +1,19 @@
+# 데이터 정리
+pillow
+pillow-heif
+opencv-python-headless
+imagehash
+numpy
+pandas
+scipy
+pyyaml
+# 탐지·분류 (실험에 쓴 버전)
+torch==2.8.0
+torchvision==0.23.0
+ultralytics==8.4.210      # YOLO11
+transformers==5.21.0      # DINOv2, Grounding DINO, SAM 2
+scikit-learn
+# 라벨링·데모
+label-studio
+fastapi
+uvicorn
